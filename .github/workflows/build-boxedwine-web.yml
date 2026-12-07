@@ -18,6 +18,14 @@ on:
         description: "Use the older WebAssembly exception format (runs on Safari 15.2-18.3). Output artifacts get a -legacyeh suffix."
         required: false
         default: "false"
+      make_args:
+        description: "Extra make arguments, e.g. TAIL_CALL_FLAG= to build without WebAssembly tail calls"
+        required: false
+        default: ""
+      suffix:
+        description: "Extra text added to the artifact name, e.g. -notail"
+        required: false
+        default: ""
       targets:
         description: 'JSON list of targets to build'
         required: false
@@ -63,9 +71,9 @@ jobs:
           SOURCE_DATE_EPOCH: "1768319767"
         run: |
           if [ "${{ inputs.legacy_eh }}" = "true" ]; then
-            make ${{ matrix.target }} 'WASM_EXCEPTIONS_FLAG=-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1'
+            make ${{ matrix.target }} 'WASM_EXCEPTIONS_FLAG=-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1' ${{ inputs.make_args }}
           else
-            make ${{ matrix.target }}
+            make ${{ matrix.target }} ${{ inputs.make_args }}
           fi
 
       - name: Show output
@@ -84,7 +92,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: boxedwine-26r2-${{ matrix.target }}${{ inputs.legacy_eh == 'true' && '-legacyeh' || '' }}
+          name: boxedwine-26r2-${{ matrix.target }}${{ inputs.legacy_eh == 'true' && '-legacyeh' || '' }}${{ inputs.suffix }}
           path: dist/${{ matrix.target }}
           if-no-files-found: error
           compression-level: 9
