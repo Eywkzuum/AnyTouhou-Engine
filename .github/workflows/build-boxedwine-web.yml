@@ -14,6 +14,14 @@ on:
         description: "Emscripten version (Boxedwine's own CI uses 5.0.7)"
         required: false
         default: "5.0.7"
+      legacy_eh:
+        description: "Use the older WebAssembly exception format (runs on Safari 15.2-18.3). Output artifacts get a -legacyeh suffix."
+        required: false
+        default: "false"
+      targets:
+        description: 'JSON list of targets to build'
+        required: false
+        default: '["multiThreadedJit","jit","multiThreaded","release"]'
 
 jobs:
   build:
@@ -26,7 +34,7 @@ jobs:
         # jit              = single-threaded JIT (no SharedArrayBuffer needed)
         # multiThreaded    = threaded interpreter (no JIT)
         # release          = single-threaded interpreter, slowest, most compatible
-        target: [multiThreadedJit, jit, multiThreaded, release]
+        target: ${{ fromJSON(inputs.targets || '["multiThreadedJit","jit","multiThreaded","release"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +61,12 @@ jobs:
         env:
           # fixed epoch keeps builds reproducible (the exe embeds __DATE__)
           SOURCE_DATE_EPOCH: "1768319767"
-        run: make ${{ matrix.target }}
+        run: |
+          if [ "${{ inputs.legacy_eh }}" = "true" ]; then
+            make ${{ matrix.target }} 'WASM_EXCEPTIONS_FLAG=-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1'
+          else
+            make ${{ matrix.target }}
+          fi
 
       - name: Show output
         working-directory: project/emscripten
@@ -71,7 +84,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: boxedwine-26r2-${{ matrix.target }}
+          name: boxedwine-26r2-${{ matrix.target }}${{ inputs.legacy_eh == 'true' && '-legacyeh' || '' }}
           path: dist/${{ matrix.target }}
           if-no-files-found: error
           compression-level: 9
